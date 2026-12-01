@@ -1,0 +1,232 @@
+/*=============================================================
+  MedBox IoT – dashboard.css
+  Estilos exclusivos do dashboard (usa os tokens de base.css).
+=============================================================*/
+
+
+/*------------------ Layout ------------------*/
+
+.wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+}
+
+.grid { display: grid; gap: 16px; }
+
+.kpis    { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 16px; }
+.drawers { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 16px; }
+.two     { grid-template-columns: 2fr 1fr; }
+.env     { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+@media (max-width: 820px) {
+    .two { grid-template-columns: 1fr; }
+}
+
+
+/*------------------ Header ------------------*/
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+header h1 { font-size: 1.75rem; letter-spacing: -.01em; }
+header .sub { margin-top: 2px; }
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    font-size: .9rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+}
+
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); }
+
+
+/*------------------ Abas ------------------*/
+
+nav {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    overflow-x: auto;
+    border-bottom: 2px solid var(--border);
+}
+
+nav button {
+    padding: 10px 16px;
+    margin-bottom: -2px;
+    color: var(--muted);
+    white-space: nowrap;
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+}
+
+nav button[aria-selected="true"] {
+    color: var(--text);
+    font-weight: 700;
+    border-color: var(--primary);
+}
+
+
+/*------------------ Painéis ------------------*/
+
+.panel {
+    padding: 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+}
+
+.panel--spaced { margin-top: 16px; }
+.panel h2 { font-size: 1.15rem; margin-bottom: 12px; }
+
+.acoes { margin-top: 12px; }
+
+
+/*------------------ Indicadores (KPIs) ------------------*/
+
+.kpi {
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+}
+
+.kpi b { display: block; font-size: 1.7rem; line-height: 1.2; }
+.kpi span { font-size: .9rem; color: var(--muted); }
+
+
+/*------------------ Gavetas ------------------*/
+
+.drawer {
+    --c: var(--drawer-1);   /* a cor real vem do atributo style de cada gaveta */
+    position: relative;
+    min-height: 128px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 8px solid var(--c);
+    border-radius: 6px 6px var(--r-md) var(--r-md);
+}
+
+.drawer h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 1rem;
+}
+
+.drawer .med { margin-top: 8px; font-size: 1.1rem; font-weight: 700; }
+.drawer .nx  { font-size: .92rem; color: var(--muted); }
+
+.led {
+    width: 14px;
+    height: 14px;
+    background: var(--border);
+    border: 2px solid var(--c);
+    border-radius: 50%;
+}
+
+.drawer.alert { box-shadow: 0 0 0 3px var(--c); }
+.drawer.alert .led { background: var(--c); animation: piscar 1s steps(2) infinite; }
+
+@keyframes piscar { 50% { opacity: .2; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .drawer.alert .led { animation: none; }
+}
+
+
+/*------------------ Lista de doses e alertas ------------------*/
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+}
+
+.row:first-of-type { border-top: 0; }
+.row .t { min-width: 52px; font-weight: 700; }
+.row .m { flex: 1; }
+.row small { display: block; color: var(--muted); }
+
+.empty { padding: 12px 0; color: var(--muted); }
+
+
+/*------------------ Tabelas ------------------*/
+
+.scroll { overflow-x: auto; }
+
+table { width: 100%; min-width: 560px; border-collapse: collapse; }
+
+th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+th { font-size: .9rem; font-weight: 400; color: var(--muted); }
+
+
+/*------------------ Formulários ------------------*/
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    align-items: end;
+    margin-bottom: 18px;
+}
+
+.form-grid--flat { margin-bottom: 0; }
+
+.form-grid label { display: grid; gap: 4px; font-size: .9rem; color: var(--muted); }
+
+.filtro { max-width: 240px; margin-bottom: 12px; display: grid; gap: 4px; font-size: .9rem; color: var(--muted); }
+
+/* Seletor de dias da semana (checkbox escondido + círculo) */
+.days { display: flex; gap: 4px; }
+.days label { display: block; }
+.days input { position: absolute; opacity: 0; }
+
+.days span {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    color: var(--text);
+    border: 1.5px solid var(--border);
+    border-radius: 50%;
+}
+
+.days input:checked + span { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+.days input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+
+/*------------------ Ambiente ------------------*/
+
+.big { font-size: 2.4rem; font-weight: 700; line-height: 1; }
+
+.sp { width: 100%; height: 80px; margin-top: 10px; }
+
+
+/*------------------ Avisos ------------------*/
+
+.note {
+    margin-top: 16px;
+    padding: 10px 14px;
+    font-size: .9rem;
+    color: var(--muted);
+    background: var(--surface);
+    border-left: 4px solid var(--warn);
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}

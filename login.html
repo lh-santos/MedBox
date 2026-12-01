@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>MedBox IoT – Entrar</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap"
+    />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="login.css" />
+  </head>
+  <body>
+    <div class="card">
+      <aside class="side" aria-hidden="true">
+        <div>
+          <h2>Acompanhe a rotina de medicação com tranquilidade</h2>
+          <p>Horários, confirmações e condições da caixa em um só lugar.</p>
+        </div>
+        <div class="box">
+          <div class="dw" style="--c: var(--drawer-1)">Gaveta 1<i></i></div>
+          <div class="dw" style="--c: var(--drawer-2)">Gaveta 2<i></i></div>
+          <div class="dw" style="--c: var(--drawer-3)">Gaveta 3<i></i></div>
+          <div class="dw" style="--c: var(--drawer-4)">Gaveta 4<i></i></div>
+        </div>
+      </aside>
+      <main>
+        <section id="vLogin">
+          <h1>Entrar no MedBox</h1>
+          <p class="sub">Acesso para familiares e responsáveis.</p>
+          <form id="fLogin" class="form-stack" novalidate>
+            <label for="em"
+              >E-mail
+              <input
+                id="em"
+                type="email"
+                autocomplete="email"
+                inputmode="email"
+                placeholder="voce@exemplo.com"
+                aria-describedby="eEm" />
+              <span class="field-error" id="eEm" aria-live="polite"></span
+            ></label>
+            <label for="pw"
+              >Senha
+              <span class="in"
+                ><input
+                  id="pw"
+                  type="password"
+                  autocomplete="current-password"
+                  aria-describedby="ePw"
+                />
+                <button type="button" class="eye" id="eye" aria-pressed="false">
+                  Mostrar
+                </button></span
+              >
+              <span class="field-error" id="ePw" aria-live="polite"></span
+            ></label>
+            <button class="btn btn--block" id="go" type="submit">Entrar</button>
+            <button type="button" class="btn-link" id="forgot">
+              Esqueci minha senha
+            </button>
+          </form>
+        </section>
+
+        <section id="vReset" hidden>
+          <h1>Redefinir senha</h1>
+          <p class="sub">
+            Informe seu e-mail e enviaremos um link para criar uma nova senha.
+          </p>
+          <form id="fReset" class="form-stack" novalidate>
+            <label for="re"
+              >E-mail
+              <input
+                id="re"
+                type="email"
+                autocomplete="email"
+                inputmode="email"
+                aria-describedby="eRe" />
+              <span class="field-error" id="eRe" aria-live="polite"></span
+            ></label>
+            <button class="btn btn--block" type="submit">Enviar link</button>
+            <button type="button" class="btn-link" id="back">
+              Voltar para o login
+            </button>
+          </form>
+        </section>
+
+        <section id="vOk" hidden>
+          <h1>Você entrou</h1>
+          <p class="sub" id="okTxt"></p>
+          <a
+            class="btn btn--block"
+            href="https://claude.ai/artifact/SUp77MKikZ5ZuZfU5wegv2"
+            >Abrir dashboard</a
+          >
+        </section>
+
+        <div class="msg" id="msg" role="status" aria-live="polite" hidden></div>
+        <p class="foot">
+          O MedBox IoT é uma ferramenta de apoio e não substitui orientação
+          médica ou cuidadores.
+        </p>
+      </main>
+    </div>
+
+    <script>
+      const $ = (s) => document.querySelector(s),
+        RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const views = ["vLogin", "vReset", "vOk"];
+      const show = (v) => {
+        views.forEach((x) => ($("#" + x).hidden = x !== v));
+        msg("");
+      };
+      function msg(t, bad) {
+        const m = $("#msg");
+        m.hidden = !t;
+        m.textContent = t || "";
+        m.classList.toggle("msg--error", !!bad);
+      }
+      function bad(inp, errEl, t) {
+        $(errEl).textContent = t;
+        $(inp).setAttribute("aria-invalid", !!t);
+      }
+      $("#eye").onclick = () => {
+        const s = $("#pw").type === "password";
+        $("#pw").type = s ? "text" : "password";
+        $("#eye").textContent = s ? "Ocultar" : "Mostrar";
+        $("#eye").setAttribute("aria-pressed", s);
+      };
+      $("#forgot").onclick = () => {
+        $("#re").value = $("#em").value;
+        show("vReset");
+        $("#re").focus();
+      };
+      $("#back").onclick = () => {
+        show("vLogin");
+        $("#em").focus();
+      };
+      $("#fLogin").onsubmit = (e) => {
+        e.preventDefault();
+        msg("");
+        const em = $("#em").value.trim(),
+          pw = $("#pw").value;
+        bad(
+          "#em",
+          "#eEm",
+          !em
+            ? "Digite seu e-mail."
+            : !RX.test(em)
+              ? "Digite um e-mail válido, como voce@exemplo.com."
+              : "",
+        );
+        bad(
+          "#pw",
+          "#ePw",
+          !pw
+            ? "Digite sua senha."
+            : pw.length < 6
+              ? "A senha precisa ter ao menos 6 caracteres."
+              : "",
+        );
+        if ($("#eEm").textContent || $("#ePw").textContent) {
+          ($("#eEm").textContent ? $("#em") : $("#pw")).focus();
+          return;
+        }
+        $("#go").disabled = true;
+        $("#go").textContent = "Entrando…";
+        // Demonstração: aqui entra a autenticação real (Firebase Authentication)
+        setTimeout(() => {
+          $("#go").disabled = false;
+          $("#go").textContent = "Entrar";
+          $("#okTxt").textContent = "Conectado como " + em + ".";
+          show("vOk");
+        }, 700);
+      };
+      $("#fReset").onsubmit = (e) => {
+        e.preventDefault();
+        const em = $("#re").value.trim();
+        bad(
+          "#re",
+          "#eRe",
+          !em
+            ? "Digite seu e-mail."
+            : !RX.test(em)
+              ? "Digite um e-mail válido, como voce@exemplo.com."
+              : "",
+        );
+        if ($("#eRe").textContent) return;
+        msg(
+          "Se houver uma conta com " +
+            em +
+            ", você receberá o link em instantes.",
+        );
+      };
+    </script>
+  </body>
+</html>
