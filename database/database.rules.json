@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "MedBox": {
+      "usuarios": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "historico": { ".indexOn": ["horarioProgramado"] },
+          "alertas": { ".indexOn": ["data"] }
+        }
+      }
+    }
+  }
+}
