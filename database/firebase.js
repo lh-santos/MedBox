@@ -1,11 +1,3 @@
-/*=============================================================
-  MedBox IoT – firebase.js
-  Único lugar com a configuração e a versão do Firebase.
-  login.js e script.js importam tudo daqui.
-  Precisa ser aberto por um servidor (ex.: Live Server do VS Code),
-  porque módulos JavaScript não carregam em file://.
-=============================================================*/
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
