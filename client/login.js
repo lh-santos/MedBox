@@ -1,6 +1,6 @@
 import {
   auth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail,
-} from "./firebase.js";
+} from "../database/firebase.js";
 
 const $ = (s) => document.querySelector(s);
 const RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

@@ -12,7 +12,7 @@
 import {
   auth, db, onAuthStateChanged, signOut,
   ref, onValue, push, set, update, remove, query, orderByChild, limitToLast,
-} from "./firebase.js";
+} from "../database/firebase.js";
 
 /*------------------ Utilitários ------------------*/
 
