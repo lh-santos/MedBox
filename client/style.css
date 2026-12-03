@@ -527,3 +527,12 @@ th { font-size: .9rem; font-weight: 400; color: var(--muted); }
     border-left: 4px solid var(--warn);
     border-radius: 0 var(--r-sm) var(--r-sm) 0;
 }
+
+
+/*---------------- ACRÉSCIMOS (dados reais do Firebase) ----------------*/
+
+.s-sem_registro { color: var(--muted); }
+
+.dot.off { background: var(--muted); }
+
+code { padding: 1px 6px; font-size: .9em; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; word-break: break-all; }

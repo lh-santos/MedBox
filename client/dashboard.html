@@ -21,8 +21,11 @@
           <p class="sub" id="hoje"></p>
         </div>
         <div class="chip" role="status">
-          <span class="dot"></span
-          ><span id="dev">Caixa online · última leitura há 2 min</span>
+          <span class="dot" id="devdot"></span><span id="dev">Conectando…</span>
+        </div>
+      <div class="chip">
+          <span id="usr"></span>
+          <button type="button" class="btn-link" id="sair">Sair</button>
         </div>
       </header>
       <nav role="tablist" aria-label="Seções">
@@ -43,11 +46,6 @@
           <div class="panel">
             <h2>Doses de hoje</h2>
             <div id="occ"></div>
-            <p class="acoes">
-              <button class="btn btn--alt" id="demo">
-                Simular horário de alerta
-              </button>
-            </p>
           </div>
           <div class="panel">
             <h2>Alertas</h2>
@@ -64,7 +62,7 @@
               >Nome<input
                 id="fn"
                 required
-                maxlength="40"
+                maxlength="23"
                 placeholder="Nome do medicamento"
             /></label>
             <label
@@ -88,6 +86,7 @@
                   <th>Horários</th>
                   <th>Dias</th>
                   <th>Ativo</th>
+                  <th>Ações</th>
                 </tr>
               </thead>
               <tbody id="mt"></tbody>
@@ -166,11 +165,10 @@
       </section>
 
       <p class="note">
-        Dados de demonstração. Na versão conectada, esta tela lê e grava no
-        Firebase Realtime Database (medicamentos, historico, sensores, alertas)
-        com autenticação.
+        Conectado ao Firebase. Seu UID (use em <code>USUARIO_ID</code> no
+        firmware do ESP32): <code id="uid"></code>
       </p>
     </div>
-    <script src="script.js"></script>
+    <script type="module" src="script.js"></script>
   </body>
 </html>
