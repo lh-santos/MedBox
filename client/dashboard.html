@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>MedBox IoT – Dashboard</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="page-dashboard">
+    <div class="wrap">
+      <header>
+        <div>
+          <h1>MedBox IoT</h1>
+          <p class="sub" id="hoje"></p>
+        </div>
+        <div class="chip" role="status">
+          <span class="dot"></span
+          ><span id="dev">Caixa online · última leitura há 2 min</span>
+        </div>
+      </header>
+      <nav role="tablist" aria-label="Seções">
+        <button role="tab" aria-selected="true" data-t="hoje">Hoje</button>
+        <button role="tab" aria-selected="false" data-t="meds">
+          Medicamentos
+        </button>
+        <button role="tab" aria-selected="false" data-t="hist">
+          Histórico
+        </button>
+        <button role="tab" aria-selected="false" data-t="amb">Ambiente</button>
+      </nav>
+
+      <section id="p-hoje">
+        <div class="grid kpis" id="kpis"></div>
+        <div class="grid drawers" id="drawers"></div>
+        <div class="grid two">
+          <div class="panel">
+            <h2>Doses de hoje</h2>
+            <div id="occ"></div>
+            <p class="acoes">
+              <button class="btn btn--alt" id="demo">
+                Simular horário de alerta
+              </button>
+            </p>
+          </div>
+          <div class="panel">
+            <h2>Alertas</h2>
+            <div id="alerts"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="p-meds" hidden>
+        <div class="panel">
+          <h2>Cadastrar medicamento</h2>
+          <form id="f" class="form-grid">
+            <label
+              >Nome<input
+                id="fn"
+                required
+                maxlength="40"
+                placeholder="Nome do medicamento"
+            /></label>
+            <label
+              >Gaveta<select id="fg">
+                <option>1</option>
+                <option>2</option>
+                <option>3</option>
+                <option>4</option>
+              </select></label
+            >
+            <label>Horário<input id="fh" type="time" required /></label>
+            <label>Dias de uso<span class="days" id="fd"></span></label>
+            <button class="btn" type="submit">Salvar medicamento</button>
+          </form>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Medicamento</th>
+                  <th>Gaveta</th>
+                  <th>Horários</th>
+                  <th>Dias</th>
+                  <th>Ativo</th>
+                </tr>
+              </thead>
+              <tbody id="mt"></tbody>
+            </table>
+          </div>
+          <p class="note">
+            Doses e horários devem seguir a prescrição. O MedBox não recomenda
+            doses nem altera tratamentos.
+          </p>
+        </div>
+      </section>
+
+      <section id="p-hist" hidden>
+        <div class="panel">
+          <h2>Histórico de ocorrências</h2>
+          <label class="filtro"
+            >Filtrar por estado
+            <select id="hf">
+              <option value="">Todos</option>
+              <option value="confirmado">Confirmado</option>
+              <option value="atrasado">Atrasado</option>
+              <option value="nao_confirmado">Não confirmado</option>
+              <option value="pendente">Pendente</option>
+            </select></label
+          >
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Medicamento</th>
+                  <th>Gaveta</th>
+                  <th>Programado</th>
+                  <th>Confirmado</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="ht"></tbody>
+            </table>
+          </div>
+          <p class="note">
+            A confirmação pelo botão indica que a pessoa declarou ter retirado o
+            medicamento. Ela não comprova a ingestão.
+          </p>
+        </div>
+      </section>
+
+      <section id="p-amb" hidden>
+        <div class="grid env" id="env"></div>
+        <div class="panel panel--spaced">
+          <h2>Limites de alerta</h2>
+          <form class="form-grid form-grid--flat">
+            <label
+              >Temperatura máxima (°C)<input
+                id="lt"
+                type="number"
+                value="30"
+                min="0"
+                max="60"
+            /></label>
+            <label
+              >Umidade máxima (%)<input
+                id="lu"
+                type="number"
+                value="70"
+                min="0"
+                max="100"
+            /></label>
+          </form>
+          <p class="note">
+            O DHT22 mede o ar dentro da caixa, não cada medicamento. Ajuste os
+            limites conforme a bula de cada produto; a caixa não garante
+            conservação.
+          </p>
+        </div>
+      </section>
+
+      <p class="note">
+        Dados de demonstração. Na versão conectada, esta tela lê e grava no
+        Firebase Realtime Database (medicamentos, historico, sensores, alertas)
+        com autenticação.
+      </p>
+    </div>
+    <script src="script.js"></script>
+  </body>
+</html>
