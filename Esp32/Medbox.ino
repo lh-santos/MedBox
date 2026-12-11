@@ -13,44 +13,45 @@
 const char* WIFI_SSID = "luis";   
 const char* WIFI_PASS = "print();";
 
-const bool USA_DHT     = false; 
-const bool USA_BALANCA = false;   
+const bool USA_DHT     = false;  
+const bool USA_BALANCA = false;  
+
 const char* FIREBASE_URL  = "https://medbox-iot-7d0c0-default-rtdb.firebaseio.com";
-const char* FIREBASE_API_KEY = "AIzaSyDOahCPljqTdhq4NhRm-ty8EqM-9jut2fo"; 
-const char* FIREBASE_EMAIL   = "Medbox.dispositivo@gmail.com";     
+
+const char* FIREBASE_API_KEY = "AIzaSyDOahCPljqTdhq4NhRm-ty8EqM-9jut2fo";  
+const char* FIREBASE_EMAIL   = "Medbox.dispositivo@gmail.com";   
 const char* FIREBASE_SENHA   = "123456";
 const char* USUARIO_ID     = "VApzsWjVK2M1oxQWAkZ318GAaAG2";   
 const char* DISPOSITIVO_ID = "medbox01";
 
-const char* TZ_POSIX = "<-03>3";    
+const char* TZ_POSIX = "<-03>3";        
 
-const uint8_t  GAVETA_UNICA = 1;
-const uint8_t  TOL_MIN   = 15;    
-const uint8_t  PRAZO_MIN = 60;       
+const uint8_t  GAVETA_UNICA = 1;         
+const uint8_t  TOL_MIN   = 15;          
+const uint8_t  PRAZO_MIN = 60;         
 const uint32_t INTERVALO_SENSOR_MS = 10000;
 const uint32_t INTERVALO_ENVIO_MS  = 30000;
 const uint32_t INTERVALO_MEDS_MS   = 60000;
 
 /*------------------ Balança (configuráveis) ------------------*/
 
-
 const float CAL_FATOR_PADRAO = 1.0f;
 const float LIMITE_RETIRADA_G = 2.0f;
 const float    ESTAB_TOL_G           = 1.0f;
-const uint8_t  ESTAB_AMOSTRAS        = 10;     
+const uint8_t  ESTAB_AMOSTRAS        = 10;      
 const uint32_t INTERVALO_BALANCA_MS  = 100;     
-const uint32_t BALANCA_TIMEOUT_MS    = 3000;    
+const uint32_t BALANCA_TIMEOUT_MS    = 3000;   
 
 /*------------------ Pinagem ------------------*/
+
 
 const uint8_t PIN_LED    = 2;
 const uint8_t PIN_BTN    = 12;
 const uint8_t PIN_BUZZER = 4;
-const uint8_t PIN_DHT    = 14; 
+const uint8_t PIN_DHT    = 14;  
 const uint8_t PIN_HX_DT  = 33;  
 const uint8_t PIN_HX_SCK = 32;   
 const uint8_t PIN_SERVO  = 13;   
-
 const uint8_t SERVO_ANG_FECHADO = 0;
 const uint8_t SERVO_ANG_ABERTO  = 90;
 
@@ -63,12 +64,12 @@ Preferences prefs;
 struct Medicamento {
   char     id[24];
   char     nome[24];
-  uint8_t  gaveta;        
+  uint8_t  gaveta;          
   uint8_t  nHor;
   uint16_t hor[4];          
   uint8_t  dias;           
   bool     ativo;
-  uint32_t ultimoDia[4];    
+  uint32_t ultimoDia[4];  
 };
 
 const uint8_t MAX_MED = 12;
@@ -88,16 +89,16 @@ struct Ocorrencia {
   char    medId[24];
   char    nome[24];
   uint8_t gaveta;
-  time_t  prog;    
+  time_t  prog;            
   time_t  conf;            
   Estado  estado;
-  Metodo  metodo;         
-  bool    refValida;       
+  Metodo  metodo;          
+  bool    refValida;        
   float   pesoRef;          
   bool    pesoFinalValido;
   float   pesoFinal;        
-  bool    sujo;            
-  bool    alertaSujo;       
+  bool    sujo;             
+  bool    alertaSujo;      
 };
 
 const uint8_t MAX_OCC = 10;
@@ -110,15 +111,15 @@ String linhaSerial;
 
 /*------------------ Estado da balança ------------------*/
 
-bool     balancaIniciada = false;   // HX711 respondeu no boot e a tara foi feita
-bool     balancaViva = false;       // há leituras recentes
-bool     calibrada = false;         // fator vindo de calibração salva
+bool     balancaIniciada = false;   
+bool     balancaViva = false;       
+bool     calibrada = false;       
 float    fatorCal = CAL_FATOR_PADRAO;
-float    amostras[ESTAB_AMOSTRAS];   // janela circular
+float    amostras[ESTAB_AMOSTRAS];   
 uint8_t  nAmostras = 0, idxAmostra = 0;
-float    pesoAtual = NAN;           // média da janela (g)
-bool     estavel = false;           // janela atual estável
-float    pesoEstavel = NAN;         // última média considerada estável (g)
+float    pesoAtual = NAN;         
+bool     estavel = false;          
+float    pesoEstavel = NAN;        
 long     ultimoBruto = 0;
 uint32_t ultimaLeituraBal = 0;
 
@@ -177,7 +178,7 @@ void chaveUltimo(char* k, const char* id, uint16_t h) {
 
 bool addMed(Medicamento* arr, uint8_t& n, const char* id, const char* nome, uint8_t g,
             const uint16_t* hs, uint8_t nh, uint8_t dias, bool ativo) {
-  if (g != GAVETA_UNICA) { medsIgnorados++; return false; }   // só a gaveta 1 existe
+  if (g != GAVETA_UNICA) { medsIgnorados++; return false; }   
   if (n >= MAX_MED) return false;
   Medicamento& m = arr[n];
   memset(&m, 0, sizeof m);
@@ -197,7 +198,6 @@ bool addMed(Medicamento* arr, uint8_t& n, const char* id, const char* nome, uint
   return true;
 }
 
-// Agenda de demonstração (usada até chegar a primeira sincronização)
 void carregarPadrao() {
   nMeds = 0;
   uint16_t a[] = {hhmm("08:00"), hhmm("20:00")};
@@ -205,7 +205,6 @@ void carregarPadrao() {
   addMed(meds, nMeds, "med1", "Losartana",  1, a, 2, 0x7F, true);
   addMed(meds, nMeds, "med2", "Metformina", 1, b, 3, 0x7F, true);
 }
-
 
 bool aplicarJson(const String& json) {
   JsonDocument doc;
@@ -230,7 +229,7 @@ bool aplicarJson(const String& json) {
     addMed(novo, nn, kv.key().c_str(), o["nome"] | "Medicamento",
            o["gaveta"] | 0, hs, nh, dias, o["ativo"] | true);
   }
-  // preserva o controle de disparos já feitos hoje
+
   for (uint8_t i = 0; i < nn; i++)
     for (uint8_t j = 0; j < nMeds; j++)
       if (!strcmp(novo[i].id, meds[j].id)) memcpy(novo[i].ultimoDia, meds[j].ultimoDia, sizeof novo[i].ultimoDia);
@@ -249,7 +248,6 @@ void reiniciaJanela() {
   pesoEstavel = NAN;
 }
 
-// Após tara/calibração as referências antigas deixam de valer.
 void invalidaReferencias() {
   for (uint8_t i = 0; i < MAX_OCC; i++)
     if (occ[i].usada && occ[i].estado == PENDENTE) occ[i].refValida = false;
@@ -478,4 +476,481 @@ void processaBalanca() {
 }
 
 void aoPressionar() {
-  Ocorrencia* alvo = nul
+  Ocorrencia* alvo = nullptr;                  // confirma a ocorrência pendente mais antiga
+  for (uint8_t i = 0; i < MAX_OCC; i++)
+    if (occ[i].usada && occ[i].estado == PENDENTE && (!alvo || occ[i].prog < alvo->prog))
+      alvo = &occ[i];
+  if (!alvo) {
+    Serial.println("[BOTAO] Nenhuma ocorrencia pendente (ignorado)");
+    return;
+  }
+  confirmaOcc(alvo, MET_BOTAO);
+}
+
+void lerBotao() {
+  static bool nivel = true;
+  static uint32_t quando = 0;
+  bool lido = digitalRead(PIN_BTN);
+  if (lido != nivel && millis() - quando > 40) {   // antirruído (debounce)
+    quando = millis();
+    nivel = lido;
+    if (!lido) aoPressionar();
+  }
+}
+
+/*------------------ LED e buzzer ------------------*/
+
+void atualizaSaidas() {
+  bool alerta = false;
+  for (uint8_t i = 0; i < MAX_OCC; i++)
+    if (occ[i].usada && occ[i].estado == PENDENTE) { alerta = true; break; }
+
+  bool pisca = (millis() / 250) % 2;
+  digitalWrite(PIN_LED, alerta && pisca);
+
+  static bool somLigado = false;
+  bool deveSoar = alerta && (millis() % 1000 < 200);
+  if (deveSoar != somLigado) { buzzerTom(deveSoar ? 2000 : 0); somLigado = deveSoar; }
+
+  // Porta: abre enquanto houver ocorrência pendente; fecha ao confirmar (botão/balança) ou no prazo
+  static int8_t portaAberta = -1;
+  if ((int8_t)alerta != portaAberta) {
+    portaAberta = alerta;
+    servoAngulo(alerta ? SERVO_ANG_ABERTO : SERVO_ANG_FECHADO);
+    Serial.println(alerta ? "[PORTA] Abrindo" : "[PORTA] Fechando");
+  }
+}
+
+/*------------------ Sensor DHT22 ------------------*/
+
+void lerSensor() {
+  if (!USA_DHT) return;
+  static uint32_t ultimo = 0;
+  if (millis() - ultimo < INTERVALO_SENSOR_MS && ultimo != 0) return;
+  ultimo = millis();
+  float t = dht.readTemperature(), u = dht.readHumidity();
+  if (isnan(t) || isnan(u)) { Serial.println("[DHT22] Falha na leitura"); return; }
+  ultimaTemp = t; ultimaUmid = u;
+  Serial.printf("[DHT22] %.1f C | %.0f %%\n", t, u);
+}
+
+/*------------------ Wi-Fi, hora e Firebase ------------------*/
+
+const char* textoStatusWifi(wl_status_t status) {
+  switch (status) {
+    case WL_IDLE_STATUS:     return "ocioso";
+    case WL_NO_SSID_AVAIL:   return "rede nao encontrada";
+    case WL_SCAN_COMPLETED:  return "busca concluida";
+    case WL_CONNECTED:       return "conectado";
+    case WL_CONNECT_FAILED:  return "falha na autenticacao/conexao";
+    case WL_CONNECTION_LOST: return "conexao perdida";
+    case WL_DISCONNECTED:    return "desconectado";
+    default:                 return "status desconhecido";
+  }
+}
+
+void listarRedesWifi() {
+  Serial.println("\n[WIFI] Procurando redes proximas...");
+
+  int quantidade = WiFi.scanNetworks();
+
+  if (quantidade < 0) {
+    Serial.printf("[WIFI] Falha na busca: %d\n", quantidade);
+    return;
+  }
+
+  bool encontrou = false;
+
+  for (int i = 0; i < quantidade; i++) {
+    String nomeRede = WiFi.SSID(i);
+    nomeRede.trim();
+
+    Serial.printf("[WIFI] Rede: '%s' | Sinal: %d dBm\n",
+                  nomeRede.c_str(), WiFi.RSSI(i));
+
+    if (nomeRede.equals(String(WIFI_SSID))) {
+      encontrou = true;
+    }
+  }
+
+  Serial.printf("[WIFI] SSID configurado: '%s'\n", WIFI_SSID);
+
+  Serial.println(encontrou
+    ? "[WIFI] Rede configurada encontrada!"
+    : "[WIFI] Rede configurada NAO encontrada!");
+
+  WiFi.scanDelete();
+}
+
+bool wifiIniciado = false;   
+
+void gerenciaWifi() {
+  static wl_status_t ultimoStatus = (wl_status_t)255;
+
+  if (wifiBloqueado) return;
+
+  if (!wifiIniciado) {
+    wifiIniciado = true;
+    Serial.printf("[WIFI] Iniciando conexao com '%s'...\n", WIFI_SSID);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+  }
+
+  wl_status_t status = WiFi.status();
+  if (status != ultimoStatus) {
+    Serial.printf("[WIFI] Status: %d (%s)\n", (int)status, textoStatusWifi(status));
+    ultimoStatus = status;
+  }
+
+  if (status == WL_CONNECTED && !ntpIniciado) {
+    configTzTime(TZ_POSIX, "pool.ntp.org", "time.google.com");
+    ntpIniciado = true;
+    Serial.println("[WIFI] Conectado. Sincronizando hora...");
+    Serial.print("[WIFI] IP: ");
+    Serial.println(WiFi.localIP());
+    Serial.print("[WIFI] Sinal: ");
+    Serial.print(WiFi.RSSI());
+    Serial.println(" dBm");
+  }
+}
+
+String idToken;            
+String usuarioId = USUARIO_ID;  
+uint32_t tokenExpira = 0;       
+
+bool credenciaisPreenchidas() {
+  return strlen(FIREBASE_EMAIL) > 3 && strcmp(FIREBASE_EMAIL, "SEU_EMAIL_AQUI") != 0 &&
+         strlen(FIREBASE_SENHA) > 0 && strcmp(FIREBASE_SENHA, "SUA_SENHA_AQUI") != 0;
+}
+
+
+bool autenticar() {
+  static uint32_t ultimaTentativa = 0;
+  static bool avisou = false;
+  if (!credenciaisPreenchidas()) {
+    if (!avisou) { avisou = true; Serial.println("[AUTH] Preencha FIREBASE_EMAIL e FIREBASE_SENHA no codigo"); }
+    return false;
+  }
+  if (ultimaTentativa && millis() - ultimaTentativa < 15000) return false;
+  ultimaTentativa = millis();
+
+  WiFiClientSecure cli;
+  cli.setInsecure();                          
+  HTTPClient http;
+  http.setTimeout(6000);
+  String url = String("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=") + FIREBASE_API_KEY;
+  if (!http.begin(cli, url)) return false;
+  http.addHeader("Content-Type", "application/json");
+  JsonDocument req;
+  req["email"] = FIREBASE_EMAIL;
+  req["password"] = FIREBASE_SENHA;
+  req["returnSecureToken"] = true;
+  String corpo;
+  serializeJson(req, corpo);
+  int code = http.POST(corpo);
+  String resp = code > 0 ? http.getString() : HTTPClient::errorToString(code);
+  http.end();
+
+  if (code != 200) {
+    JsonDocument e;
+    String msg = resp.substring(0, 100);
+    if (!deserializeJson(e, resp)) msg = String(e["error"]["message"] | "erro");
+    Serial.printf("[AUTH] Falha no login (%d): %s\n", code, msg.c_str());
+    return false;
+  }
+  JsonDocument r;
+  if (deserializeJson(r, resp)) return false;
+  idToken = String(r["idToken"] | "");
+  usuarioId = String(r["localId"] | USUARIO_ID);
+  uint32_t seg = String(r["expiresIn"] | "3600").toInt();
+  tokenExpira = millis() + (seg > 600 ? seg - 300 : seg / 2) * 1000UL;
+  Serial.printf("[AUTH] Login ok. UID: %s\n", usuarioId.c_str());
+  return idToken.length() > 0;
+}
+
+bool tokenValido() { return idToken.length() && (int32_t)(tokenExpira - millis()) > 0; }
+
+int fbRequest(const char* metodo, const String& caminho, const String& corpo, String* resposta = nullptr) {
+  if (!fbAtivo() || WiFi.status() != WL_CONNECTED) return -1;
+  if (!tokenValido() && !autenticar()) return -1;
+  String url = String(FIREBASE_URL) + "/MedBox/usuarios/" + usuarioId + caminho + ".json?auth=" + idToken;
+  WiFiClientSecure cli;
+  cli.setInsecure();                           // simulação; em produção valide o certificado
+  HTTPClient http;
+  http.setTimeout(4000);
+  if (!http.begin(cli, url)) return -1;
+  http.addHeader("Content-Type", "application/json");
+  int code = http.sendRequest(metodo, corpo);
+  if (resposta && code > 0) *resposta = http.getString();
+  if (code == 401) idToken = "";               // força novo login na próxima tentativa
+  if (code < 200 || code >= 300) {             // diagnóstico: mostra por que o Firebase recusou
+    static uint32_t ultimoLog = 0;
+    if (millis() - ultimoLog > 5000) {
+      ultimoLog = millis();
+      String det = code > 0 ? http.getString() : HTTPClient::errorToString(code);
+      if (det.length() > 120) det = det.substring(0, 120);
+      Serial.printf("[FIREBASE] %s %s -> %d %s\n", metodo, caminho.c_str(), code, det.c_str());
+    }
+  }
+  http.end();
+  return code;
+}
+
+bool ok(int code) { return code >= 200 && code < 300; }
+
+String jsonHistorico(const Ocorrencia& o) {
+  JsonDocument d;
+  char b[32];
+  d["medicamentoId"] = String(o.medId);
+  d["nome"] = String(o.nome);
+  d["gaveta"] = o.gaveta;
+  isoTime(o.prog, b, sizeof b);
+  d["horarioProgramado"] = String(b);
+  if (o.conf) { isoTime(o.conf, b, sizeof b); d["horarioConfirmacao"] = String(b); }
+  else d["horarioConfirmacao"] = nullptr;
+  d["status"] = String(ESTADO_TXT[o.estado]);
+  if (o.metodo != MET_NENHUM) d["metodoConfirmacao"] = String(METODO_TXT[o.metodo]);
+  else d["metodoConfirmacao"] = nullptr;
+  if (o.refValida) d["pesoReferencia"] = arred1(o.pesoRef);
+  else d["pesoReferencia"] = nullptr;
+  if (o.pesoFinalValido) d["pesoFinal"] = arred1(o.pesoFinal);
+  else d["pesoFinal"] = nullptr;
+  String s;
+  serializeJson(d, s);
+  return s;
+}
+
+String jsonAlerta(const Ocorrencia& o) {
+  JsonDocument d;
+  char b[32], msg[96];
+  struct tm p;
+  localtime_r(&o.prog, &p);
+  snprintf(msg, sizeof msg, "Gaveta %u: %s das %02d:%02d não foi confirmado.", o.gaveta, o.nome, p.tm_hour, p.tm_min);
+  isoTime(time(nullptr), b, sizeof b);
+  d["tipo"] = "nao_confirmado";
+  d["mensagem"] = String(msg);
+  d["data"] = String(b);
+  d["visualizado"] = false;
+  String s;
+  serializeJson(d, s);
+  return s;
+}
+
+String jsonDispositivo() {
+  JsonDocument d;
+  char b[32];
+  isoTime(time(nullptr), b, sizeof b);
+  d["online"] = true;
+  d["ultimaAtualizacao"] = String(b);
+  if (!isnan(ultimaTemp)) {
+    d["sensores"]["temperatura"] = ultimaTemp;
+    d["sensores"]["umidade"] = ultimaUmid;
+  }
+  if (balancaViva && !isnan(pesoAtual)) d["sensores"]["peso"] = arred1(pesoAtual);   // gramas
+  String s;
+  serializeJson(d, s);
+  return s;
+}
+
+
+String jsonGaveta() {
+  JsonDocument d;
+  char b[32];
+  isoTime(time(nullptr), b, sizeof b);
+  d["hardwareConectado"] = true;
+  d["balanca"]["status"] = String(statusBalanca());
+  if (balancaViva && !isnan(pesoAtual)) d["balanca"]["peso"] = arred1(pesoAtual);
+  else d["balanca"]["peso"] = nullptr;
+  d["balanca"]["estavel"] = estavel;
+  d["balanca"]["ultimaAtualizacao"] = String(b);
+  String s;
+  serializeJson(d, s);
+  return s;
+}
+
+void sincronizar() {
+  static uint32_t ultimoEnvio = 0, ultimoSensor = 0, ultimoMeds = 0;
+  static uint8_t faseStatus = 0;              
+
+  if (!fbAtivo()) {                          
+    for (uint8_t i = 0; i < MAX_OCC; i++) { occ[i].sujo = false; occ[i].alertaSujo = false; }
+  } else if (WiFi.status() == WL_CONNECTED && millis() - ultimoEnvio > 300) {
+    ultimoEnvio = millis();
+    bool enviou = false;
+    for (uint8_t i = 0; i < MAX_OCC && !enviou; i++) {
+      Ocorrencia& o = occ[i];
+      if (!o.usada) continue;
+      if (o.sujo) {
+        if (ok(fbRequest("PUT", String("/historico/") + o.id, jsonHistorico(o)))) o.sujo = false;
+        enviou = true;
+      } else if (o.alertaSujo) {
+        if (ok(fbRequest("PUT", String("/alertas/") + o.id, jsonAlerta(o)))) o.alertaSujo = false;
+        enviou = true;
+      }
+    }
+    if (!enviou && faseStatus == 0 && millis() - ultimoSensor > INTERVALO_ENVIO_MS) {
+      ultimoSensor = millis();
+      faseStatus = 1;
+    }
+    if (!enviou && faseStatus == 1) {
+      fbRequest("PATCH", String("/dispositivos/") + DISPOSITIVO_ID, jsonDispositivo());
+      faseStatus = 2;
+      enviou = true;
+    } else if (!enviou && faseStatus == 2) {
+      fbRequest("PATCH", String("/gavetas/") + GAVETA_UNICA, jsonGaveta());
+      faseStatus = 0;
+      enviou = true;
+    }
+    if (!enviou && millis() - ultimoMeds > INTERVALO_MEDS_MS) {
+      ultimoMeds = millis();
+      String resp;
+      if (ok(fbRequest("GET", "/medicamentos", "", &resp)) && resp.length() > 2 && resp != "null" && aplicarJson(resp)) {
+        if (resp.length() < 3900) prefs.putString("meds", resp);   // guarda para funcionar sem internet
+        Serial.printf("[SYNC] %u medicamento(s) sincronizado(s)", nMeds);
+        if (medsIgnorados) Serial.printf(" | %u ignorado(s) (gaveta diferente de 1)", medsIgnorados);
+        Serial.println();
+      }
+    }
+  }
+
+  for (uint8_t i = 0; i < MAX_OCC; i++)        // libera ocorrências finalizadas e já enviadas
+    if (occ[i].usada && occ[i].estado != PENDENTE && !occ[i].sujo && !occ[i].alertaSujo) occ[i].usada = false;
+}
+
+/*------------------ Comandos pelo Serial ------------------*/
+
+void mostraStatus() {
+  struct tm t;
+  time_t agora = time(nullptr);
+  localtime_r(&agora, &t);
+  Serial.println("---------- STATUS ----------");
+  if (horaValida()) Serial.printf("Hora: %02d:%02d:%02d\n", t.tm_hour, t.tm_min, t.tm_sec);
+  else Serial.println("Hora: ainda nao sincronizada");
+  Serial.printf("Wi-Fi: %s%s | Firebase: %s\n", WiFi.status() == WL_CONNECTED ? "conectado" : "desconectado",
+                wifiBloqueado ? " (desligado pelo comando w)" : "", fbAtivo() ? "ativo" : "desligado (modo local)");
+  for (uint8_t i = 0; i < nMeds; i++) {
+    Serial.printf("  Gaveta %u: %s  [", meds[i].gaveta, meds[i].nome);
+    for (uint8_t j = 0; j < meds[i].nHor; j++) Serial.printf("%s%02d:%02d", j ? " " : "", meds[i].hor[j] / 60, meds[i].hor[j] % 60);
+    Serial.printf("]%s\n", meds[i].ativo ? "" : " (inativo)");
+  }
+  for (uint8_t i = 0; i < MAX_OCC; i++)
+    if (occ[i].usada) Serial.printf("  Ocorrencia %s: %s\n", occ[i].id, ESTADO_TXT[occ[i].estado]);
+  if (!isnan(ultimaTemp)) Serial.printf("Ambiente: %.1f C, %.0f %%\n", ultimaTemp, ultimaUmid);
+  if (balancaViva && !isnan(pesoAtual)) Serial.printf("Balanca: %.1f g (%s) | %s\n", pesoAtual, estavel ? "estavel" : "instavel", statusBalanca());
+  else Serial.printf("Balanca: %s\n", statusBalanca());
+  Serial.println("----------------------------");
+}
+
+void tratarComando(const String& c) {
+  if (c == "t1") {
+    char id[48];
+    snprintf(id, sizeof id, "teste_g1_%lu", (unsigned long)millis());
+    criaOcc(id, "teste", "Teste de alarme", GAVETA_UNICA, time(nullptr));
+  } else if (c == "s") {
+    mostraStatus();
+  } else if (c == "p") {
+    mostraPeso();
+  } else if (c == "z") {
+    taraManual();
+  } else if (c == "cr") {
+    resetCalibracao();
+  } else if (c.length() > 1 && c[0] == 'c') {
+    calibrar(c.substring(1).toFloat());
+  } else if (c == "a") {
+    servoAngulo(SERVO_ANG_ABERTO);
+    Serial.println("[PORTA] Aberta (teste manual)");
+  } else if (c == "f") {
+    servoAngulo(SERVO_ANG_FECHADO);
+    Serial.println("[PORTA] Fechada (teste manual)");
+  } else if (c == "w") {
+    wifiBloqueado = !wifiBloqueado;
+
+    if (wifiBloqueado) {
+      WiFi.disconnect(true);
+      ntpIniciado = false;
+      Serial.println("[WIFI] Desligado (teste sem internet)");
+    } else {
+      WiFi.mode(WIFI_STA);
+      WiFi.setAutoReconnect(true);
+      wifiIniciado = false;         
+      Serial.println("[WIFI] Religando...");
+    }
+  } else {
+    Serial.println("Comandos: t1 | s | p | z | c<gramas> | cr | a | f | w");
+  }
+}
+
+void lerSerial() {
+  while (Serial.available()) {
+    char ch = Serial.read();
+    if (ch == '\n' || ch == '\r') {
+      if (linhaSerial.length()) tratarComando(linhaSerial);
+      linhaSerial = "";
+    } else if (linhaSerial.length() < 16) {
+      linhaSerial += ch;
+    }
+  }
+}
+
+/*------------------ setup / loop ------------------*/
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_LED, OUTPUT);
+  digitalWrite(PIN_LED, LOW);
+  pinMode(PIN_BTN, INPUT_PULLUP);
+  buzzerIniciar();
+  servoIniciar();
+  servoAngulo(SERVO_ANG_FECHADO);
+  if (USA_DHT) dht.begin();
+  Serial.println("\nMedBox IoT iniciando (montagem real)...");
+
+  digitalWrite(PIN_LED, HIGH); delay(300); digitalWrite(PIN_LED, LOW);   // teste do LED (T01)
+
+  prefs.begin("medbox", false);
+
+
+  float salvoFator = prefs.getFloat("calfat", 0.0f);
+  if (isfinite(salvoFator) && fabsf(salvoFator) > 0.0001f) { fatorCal = salvoFator; calibrada = true; }
+  if (!USA_BALANCA) {
+    Serial.println("Balanca desativada (USA_BALANCA = false). Funcionando so com o botao.");
+  } else {
+  balanca.begin(PIN_HX_DT, PIN_HX_SCK);
+  if (balanca.wait_ready_timeout(2000)) {
+    Serial.println("Balanca: fazendo tara (plataforma deve estar VAZIA)...");
+    balanca.tare(15);
+    balancaIniciada = true;
+    balancaViva = true;
+    ultimaLeituraBal = millis();
+    Serial.printf("Balanca: tara concluida | fator %.4f%s\n", fatorCal, calibrada ? " (calibrado)" : " (PROVISORIO - use c<gramas>)");
+  } else {
+    Serial.println("Balanca: HX711 nao encontrado. Confira DT/SCK/VCC/GND. Funcionando so com o botao.");
+  }
+  }
+
+  String salvo = prefs.getString("meds", "");
+  carregarPadrao();
+  if (salvo.length() && aplicarJson(salvo)) Serial.println("Agenda carregada da memoria local");
+  else Serial.println("Usando agenda de demonstracao");
+
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
+  WiFi.setAutoReconnect(true);
+  WiFi.persistent(false);
+  listarRedesWifi();
+  Serial.printf("[WIFI] Rede configurada: %s\n", WIFI_SSID);
+  Serial.println("[WIFI] A conexao sera iniciada pelo gerenciaWifi().");
+  Serial.println("Comandos: t1 | s | p | z | c<gramas> | cr | a | f | w");
+}
+
+void loop() {
+  gerenciaWifi();
+  lerSerial();
+  lerBotao();
+  lerBalanca();
+  verificaHorarios();
+  processaBalanca();
+  verificaPrazos();
+  atualizaSaidas();
+  lerSensor();
+  sincronizar();
+}
