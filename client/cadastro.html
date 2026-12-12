@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MedBox IoT – Criar conta</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body class="page-login">
+  <div class="card">
+    <aside class="side">
+      <h1>MedBox IoT</h1>
+      <p>Organização e cuidado na rotina de medicamentos.</p>
+    </aside>
+
+    <main>
+      <section>
+        <h2>Criar conta</h2>
+        <p>Preencha os dados para começar.</p>
+
+        <form id="fCadastro" class="form-stack">
+          <label for="nome">Nome completo</label>
+          <input id="nome" type="text" placeholder="Seu nome" required />
+
+          <label for="email">E-mail</label>
+          <input id="email" type="email" placeholder="voce@exemplo.com" required />
+
+          <label for="senha">Senha</label>
+          <input id="senha" type="password" placeholder="Mínimo de 6 caracteres" required minlength="6" />
+
+          <label for="confirmar">Confirmar senha</label>
+          <input id="confirmar" type="password" placeholder="Digite a senha novamente" required minlength="6" />
+
+          <p id="msg" class="msg" hidden></p>
+
+          <button id="btnCadastro" type="submit">Criar conta</button>
+        </form>
+
+        <p>Já possui uma conta? <a href="login.html">Fazer login</a></p>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="cadastro.js"></script>
+</body>
+</html>

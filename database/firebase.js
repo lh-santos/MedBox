@@ -3,6 +3,7 @@ import {
   getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -34,6 +35,18 @@ export const auth = getAuth(app);
 export const db = getDatabase(app);
 
 export {
-  onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
-  ref, onValue, push, set, update, remove, query, orderByChild, limitToLast,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut,
+  ref,
+  onValue,
+  push,
+  set,
+  update,
+  remove,
+  query,
+  orderByChild,
+  limitToLast,
 };

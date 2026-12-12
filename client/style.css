@@ -536,3 +536,19 @@ th { font-size: .9rem; font-weight: 400; color: var(--muted); }
 .dot.off { background: var(--muted); }
 
 code { padding: 1px 6px; font-size: .9em; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; word-break: break-all; }
+
+.cadastro-link {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.cadastro-link a {
+  color: #0f766e;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.cadastro-link a:hover {
+  text-decoration: underline;
+}
