@@ -7,51 +7,68 @@
 #include <HX711.h>
 #include <time.h>
 
-
 /*------------------ Configuração ------------------*/
 
-const char* WIFI_SSID = "luis";   
+const char* WIFI_SSID = "luis";   // rede 2.4 GHz (o ESP32 não conecta em 5 GHz)
 const char* WIFI_PASS = "print();";
 
-const bool USA_DHT     = false;  
-const bool USA_BALANCA = false;  
+// Componentes ainda NÃO montados: deixe false. Mude para true quando ligar cada um.
+const bool USA_DHT     = false;   // sensor DHT22 (pino em PIN_DHT)
+const bool USA_BALANCA = false;   // balança HX711 (pinos em PIN_HX_DT / PIN_HX_SCK)
 
 const char* FIREBASE_URL  = "https://medbox-iot-7d0c0-default-rtdb.firebaseio.com";
-
-const char* FIREBASE_API_KEY = "AIzaSyDOahCPljqTdhq4NhRm-ty8EqM-9jut2fo";  
-const char* FIREBASE_EMAIL   = "Medbox.dispositivo@gmail.com";   
+// Login do dispositivo (as regras exigem auth.uid === uid do usuário).
+// Use o MESMO e-mail/senha com que você entra no dashboard (as regras só liberam o próprio usuário).
+const char* FIREBASE_API_KEY = "AIzaSyDOahCPljqTdhq4NhRm-ty8EqM-9jut2fo";   // apiKey web do projeto
+const char* FIREBASE_EMAIL   = "Medbox.dispositivo@gmail.com";     // mesmo login usado no dashboard
 const char* FIREBASE_SENHA   = "123456";
-const char* USUARIO_ID     = "VApzsWjVK2M1oxQWAkZ318GAaAG2";   
+const char* USUARIO_ID     = "VApzsWjVK2M1oxQWAkZ318GAaAG2";   // substituído pelo UID real após o login
 const char* DISPOSITIVO_ID = "medbox01";
 
-const char* TZ_POSIX = "<-03>3";        
+// Telegram: aviso ao responsável quando uma dose NÃO é confirmada no prazo.
+// Preencha no seu computador (o token é uma senha: nunca cole em conversas nem publique no GitHub).
+const char* TELEGRAM_TOKEN   = "8848156950:AAH_laltXtJpwIcO87sgtCeb3cvZmM5KE-4";
+const char* TELEGRAM_CHAT_ID = "8948133289";
+const bool  TELEGRAM_INCLUI_NOME = true;   // false = mensagem sem o nome do remédio (mais privada)
+const uint32_t TELEGRAM_RETRY_MS = 30000;  // nova tentativa se o envio falhar
 
-const uint8_t  GAVETA_UNICA = 1;         
-const uint8_t  TOL_MIN   = 15;          
-const uint8_t  PRAZO_MIN = 60;         
+const char* TZ_POSIX = "<-03>3";         // UTC-3 (Brasília/Bahia)
+
+const uint8_t  GAVETA_UNICA = 1;         // somente medicamentos da gaveta 1 são considerados
+const uint8_t  TOL_MIN   = 15;           // até aqui a confirmação é "confirmado"; depois, "atrasado"
+const uint8_t  PRAZO_MIN = 60;           // após isso, "nao_confirmado"
 const uint32_t INTERVALO_SENSOR_MS = 10000;
 const uint32_t INTERVALO_ENVIO_MS  = 30000;
 const uint32_t INTERVALO_MEDS_MS   = 60000;
 
 /*------------------ Balança (configuráveis) ------------------*/
 
+// PROVISÓRIO: com 1.0 a leitura "em gramas" é na verdade o valor bruto do HX711.
+// Calibre com o comando c<gramas> (ver instruções no topo do arquivo).
 const float CAL_FATOR_PADRAO = 1.0f;
+
+// Redução mínima de peso (em gramas) em relação à referência para considerar uma retirada.
 const float LIMITE_RETIRADA_G = 2.0f;
+
+// Estabilidade: a leitura só é considerada estável quando as últimas ESTAB_AMOSTRAS
+// amostras variam, no máximo, ESTAB_TOL_G (maior - menor).
 const float    ESTAB_TOL_G           = 1.0f;
-const uint8_t  ESTAB_AMOSTRAS        = 10;      
-const uint32_t INTERVALO_BALANCA_MS  = 100;     
-const uint32_t BALANCA_TIMEOUT_MS    = 3000;   
+const uint8_t  ESTAB_AMOSTRAS        = 10;      // 10 amostras x 100 ms = ~1 s
+const uint32_t INTERVALO_BALANCA_MS  = 100;     // HX711 padrão: ~10 leituras por segundo
+const uint32_t BALANCA_TIMEOUT_MS    = 3000;    // sem leitura por este tempo = sem resposta
 
 /*------------------ Pinagem ------------------*/
 
-
+// Montagem real: botão D12 + GND | LED D2 (com resistor 220 ohm) + GND | buzzer D4 + GND
 const uint8_t PIN_LED    = 2;
 const uint8_t PIN_BTN    = 12;
 const uint8_t PIN_BUZZER = 4;
-const uint8_t PIN_DHT    = 14;  
-const uint8_t PIN_HX_DT  = 33;  
-const uint8_t PIN_HX_SCK = 32;   
-const uint8_t PIN_SERVO  = 13;   
+const uint8_t PIN_DHT    = 14;   // provisório: só vale quando USA_DHT = true
+const uint8_t PIN_HX_DT  = 33;   // HX711 DT / DOUT
+const uint8_t PIN_HX_SCK = 32;   // HX711 SCK / CLK
+const uint8_t PIN_SERVO  = 13;   // sinal do servo da porta (não use 34: só entrada)
+
+// Ângulos do servo: ajuste ao seu mecanismo (use os comandos a e f no Serial para testar)
 const uint8_t SERVO_ANG_FECHADO = 0;
 const uint8_t SERVO_ANG_ABERTO  = 90;
 
@@ -64,18 +81,18 @@ Preferences prefs;
 struct Medicamento {
   char     id[24];
   char     nome[24];
-  uint8_t  gaveta;          
+  uint8_t  gaveta;          // sempre 1 (outras são ignoradas)
   uint8_t  nHor;
-  uint16_t hor[4];          
-  uint8_t  dias;           
+  uint16_t hor[4];          // minutos desde 00:00
+  uint8_t  dias;            // bit0 = domingo ... bit6 = sábado
   bool     ativo;
-  uint32_t ultimoDia[4];  
+  uint32_t ultimoDia[4];    // AAAAMMDD do último disparo de cada horário (evita duplicar)
 };
 
 const uint8_t MAX_MED = 12;
 Medicamento meds[MAX_MED];
 uint8_t nMeds = 0;
-uint8_t medsIgnorados = 0;  
+uint8_t medsIgnorados = 0;  // medicamentos de outras gavetas descartados na última carga
 
 enum Estado : uint8_t { PENDENTE, CONFIRMADO, ATRASADO, NAO_CONFIRMADO };
 const char* ESTADO_TXT[] = {"pendente", "confirmado", "atrasado", "nao_confirmado"};
@@ -89,16 +106,18 @@ struct Ocorrencia {
   char    medId[24];
   char    nome[24];
   uint8_t gaveta;
-  time_t  prog;            
-  time_t  conf;            
+  time_t  prog;             // horário programado
+  time_t  conf;             // horário da confirmação (0 = sem)
   Estado  estado;
-  Metodo  metodo;          
-  bool    refValida;        
-  float   pesoRef;          
+  Metodo  metodo;           // como foi confirmada
+  bool    refValida;        // existe peso de referência
+  float   pesoRef;          // peso (g) quando o alerta começou
   bool    pesoFinalValido;
-  float   pesoFinal;        
-  bool    sujo;             
-  bool    alertaSujo;      
+  float   pesoFinal;        // peso (g) na confirmação
+  bool    sujo;             // histórico ainda não enviado ao Firebase
+  bool    alertaSujo;       // alerta ainda não enviado ao Firebase
+  bool    telegramSujo;     // aviso ainda não enviado ao Telegram
+  uint32_t telegramUltima;  // millis() da última tentativa (0 = nunca)
 };
 
 const uint8_t MAX_OCC = 10;
@@ -111,15 +130,15 @@ String linhaSerial;
 
 /*------------------ Estado da balança ------------------*/
 
-bool     balancaIniciada = false;   
-bool     balancaViva = false;       
-bool     calibrada = false;       
+bool     balancaIniciada = false;   // HX711 respondeu no boot e a tara foi feita
+bool     balancaViva = false;       // há leituras recentes
+bool     calibrada = false;         // fator vindo de calibração salva
 float    fatorCal = CAL_FATOR_PADRAO;
-float    amostras[ESTAB_AMOSTRAS];   
+float    amostras[ESTAB_AMOSTRAS];   // janela circular
 uint8_t  nAmostras = 0, idxAmostra = 0;
-float    pesoAtual = NAN;         
-bool     estavel = false;          
-float    pesoEstavel = NAN;        
+float    pesoAtual = NAN;           // média da janela (g)
+bool     estavel = false;           // janela atual estável
+float    pesoEstavel = NAN;         // última média considerada estável (g)
 long     ultimoBruto = 0;
 uint32_t ultimaLeituraBal = 0;
 
@@ -140,6 +159,11 @@ uint16_t hhmm(const char* s) {
 }
 
 bool fbAtivo() { return strlen(FIREBASE_URL) > 10; }
+
+bool telegramAtivo() {
+  return strlen(TELEGRAM_TOKEN) > 20 && strcmp(TELEGRAM_TOKEN, "COLE_O_TOKEN_NOVO_AQUI") != 0 &&
+         strlen(TELEGRAM_CHAT_ID) > 3 && strcmp(TELEGRAM_CHAT_ID, "COLE_O_CHAT_ID_AQUI") != 0;
+}
 
 float arred1(float x) { return roundf(x * 10.0f) / 10.0f; }
 
@@ -170,6 +194,8 @@ void servoAngulo(uint8_t ang) {
 
 /*------------------ Agenda de medicamentos ------------------*/
 
+// Chave de memória (NVS) do último dia em que um horário foi disparado.
+// Evita repetir o alerta (e sobrescrever o histórico) depois de reiniciar o ESP32.
 void chaveUltimo(char* k, const char* id, uint16_t h) {
   uint32_t x = 5381;
   for (const char* p = id; *p; p++) x = x * 33 + (uint8_t)*p;
@@ -178,7 +204,7 @@ void chaveUltimo(char* k, const char* id, uint16_t h) {
 
 bool addMed(Medicamento* arr, uint8_t& n, const char* id, const char* nome, uint8_t g,
             const uint16_t* hs, uint8_t nh, uint8_t dias, bool ativo) {
-  if (g != GAVETA_UNICA) { medsIgnorados++; return false; }   
+  if (g != GAVETA_UNICA) { medsIgnorados++; return false; }   // só a gaveta 1 existe
   if (n >= MAX_MED) return false;
   Medicamento& m = arr[n];
   memset(&m, 0, sizeof m);
@@ -198,6 +224,7 @@ bool addMed(Medicamento* arr, uint8_t& n, const char* id, const char* nome, uint
   return true;
 }
 
+// Agenda de demonstração (usada até chegar a primeira sincronização)
 void carregarPadrao() {
   nMeds = 0;
   uint16_t a[] = {hhmm("08:00"), hhmm("20:00")};
@@ -206,6 +233,9 @@ void carregarPadrao() {
   addMed(meds, nMeds, "med2", "Metformina", 1, b, 3, 0x7F, true);
 }
 
+// Lê o JSON de /medicamentos do Firebase e troca a agenda local.
+// Estrutura: { medId: { nome, gaveta, horarios:["08:00"], diasSemana:[0..6], ativo } }
+// Medicamentos de gavetas diferentes de 1 são descartados.
 bool aplicarJson(const String& json) {
   JsonDocument doc;
   if (deserializeJson(doc, json)) return false;
@@ -229,7 +259,7 @@ bool aplicarJson(const String& json) {
     addMed(novo, nn, kv.key().c_str(), o["nome"] | "Medicamento",
            o["gaveta"] | 0, hs, nh, dias, o["ativo"] | true);
   }
-
+  // preserva o controle de disparos já feitos hoje
   for (uint8_t i = 0; i < nn; i++)
     for (uint8_t j = 0; j < nMeds; j++)
       if (!strcmp(novo[i].id, meds[j].id)) memcpy(novo[i].ultimoDia, meds[j].ultimoDia, sizeof novo[i].ultimoDia);
@@ -248,6 +278,7 @@ void reiniciaJanela() {
   pesoEstavel = NAN;
 }
 
+// Após tara/calibração as referências antigas deixam de valer.
 void invalidaReferencias() {
   for (uint8_t i = 0; i < MAX_OCC; i++)
     if (occ[i].usada && occ[i].estado == PENDENTE) occ[i].refValida = false;
@@ -424,6 +455,7 @@ void verificaPrazos() {
       o.estado = NAO_CONFIRMADO;
       o.sujo = true;
       o.alertaSujo = true;
+      o.telegramSujo = telegramAtivo();
       Serial.printf("[PRAZO] Gaveta %u: %s nao confirmado\n", o.gaveta, o.nome);
     }
   }
@@ -582,7 +614,7 @@ void listarRedesWifi() {
   WiFi.scanDelete();
 }
 
-bool wifiIniciado = false;   
+bool wifiIniciado = false;   // volta a false para forçar nova conexão (comando w)
 
 void gerenciaWifi() {
   static wl_status_t ultimoStatus = (wl_status_t)255;
@@ -613,16 +645,16 @@ void gerenciaWifi() {
   }
 }
 
-String idToken;            
-String usuarioId = USUARIO_ID;  
-uint32_t tokenExpira = 0;       
+String idToken;                 // token do Firebase Auth (vale ~1 h)
+String usuarioId = USUARIO_ID;  // atualizado com o UID devolvido pelo login
+uint32_t tokenExpira = 0;       // millis() em que o token deve ser renovado
 
 bool credenciaisPreenchidas() {
   return strlen(FIREBASE_EMAIL) > 3 && strcmp(FIREBASE_EMAIL, "SEU_EMAIL_AQUI") != 0 &&
          strlen(FIREBASE_SENHA) > 0 && strcmp(FIREBASE_SENHA, "SUA_SENHA_AQUI") != 0;
 }
 
-
+// Faz login por e-mail/senha (REST do Firebase Auth) e guarda o idToken.
 bool autenticar() {
   static uint32_t ultimaTentativa = 0;
   static bool avisou = false;
@@ -634,7 +666,7 @@ bool autenticar() {
   ultimaTentativa = millis();
 
   WiFiClientSecure cli;
-  cli.setInsecure();                          
+  cli.setInsecure();                           // simulação; em produção valide o certificado
   HTTPClient http;
   http.setTimeout(6000);
   String url = String("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=") + FIREBASE_API_KEY;
@@ -735,6 +767,44 @@ String jsonAlerta(const Ocorrencia& o) {
   return s;
 }
 
+String textoTelegram(const Ocorrencia& o) {
+  struct tm p;
+  localtime_r(&o.prog, &p);
+  char msg[128];
+  if (TELEGRAM_INCLUI_NOME)
+    snprintf(msg, sizeof msg, "⚠️ MedBox: a dose de %s das %02d:%02d não foi confirmada.", o.nome, p.tm_hour, p.tm_min);
+  else
+    snprintf(msg, sizeof msg, "⚠️ MedBox: uma dose das %02d:%02d não foi confirmada.", p.tm_hour, p.tm_min);
+  return String(msg);
+}
+
+// Envia uma mensagem pelo bot do Telegram. Retorna true se o Telegram aceitou (HTTP 200).
+bool enviarTelegram(const String& texto) {
+  if (!telegramAtivo() || WiFi.status() != WL_CONNECTED) return false;
+  WiFiClientSecure cli;
+  cli.setInsecure();                           // em produção valide o certificado
+  HTTPClient http;
+  http.setTimeout(6000);
+  String url = String("https://api.telegram.org/bot") + TELEGRAM_TOKEN + "/sendMessage";
+  if (!http.begin(cli, url)) return false;
+  http.addHeader("Content-Type", "application/json");
+  JsonDocument d;
+  d["chat_id"] = TELEGRAM_CHAT_ID;
+  d["text"] = texto;
+  String corpo;
+  serializeJson(d, corpo);
+  int code = http.POST(corpo);
+  if (code != 200) {
+    String det = code > 0 ? http.getString() : HTTPClient::errorToString(code);
+    if (det.length() > 100) det = det.substring(0, 100);
+    Serial.printf("[TELEGRAM] Falha (%d): %s\n", code, det.c_str());   // o token não é impresso
+  } else {
+    Serial.println("[TELEGRAM] Mensagem enviada");
+  }
+  http.end();
+  return code == 200;
+}
+
 String jsonDispositivo() {
   JsonDocument d;
   char b[32];
@@ -751,7 +821,7 @@ String jsonDispositivo() {
   return s;
 }
 
-
+// Mantém o card da gaveta 1 do dashboard atualizado (gavetas/1/balanca).
 String jsonGaveta() {
   JsonDocument d;
   char b[32];
@@ -767,11 +837,12 @@ String jsonGaveta() {
   return s;
 }
 
+// Envia uma pendência por vez. PUT com o ID da ocorrência é idempotente (sem duplicar, RNF04).
 void sincronizar() {
   static uint32_t ultimoEnvio = 0, ultimoSensor = 0, ultimoMeds = 0;
-  static uint8_t faseStatus = 0;              
+  static uint8_t faseStatus = 0;               // 0 = nada, 1 = enviar dispositivo, 2 = enviar gaveta
 
-  if (!fbAtivo()) {                          
+  if (!fbAtivo()) {                            // modo 100% local
     for (uint8_t i = 0; i < MAX_OCC; i++) { occ[i].sujo = false; occ[i].alertaSujo = false; }
   } else if (WiFi.status() == WL_CONNECTED && millis() - ultimoEnvio > 300) {
     ultimoEnvio = millis();
@@ -784,6 +855,10 @@ void sincronizar() {
         enviou = true;
       } else if (o.alertaSujo) {
         if (ok(fbRequest("PUT", String("/alertas/") + o.id, jsonAlerta(o)))) o.alertaSujo = false;
+        enviou = true;
+      } else if (o.telegramSujo && (o.telegramUltima == 0 || millis() - o.telegramUltima > TELEGRAM_RETRY_MS)) {
+        o.telegramUltima = millis() | 1;
+        if (enviarTelegram(textoTelegram(o))) o.telegramSujo = false;
         enviou = true;
       }
     }
@@ -813,7 +888,7 @@ void sincronizar() {
   }
 
   for (uint8_t i = 0; i < MAX_OCC; i++)        // libera ocorrências finalizadas e já enviadas
-    if (occ[i].usada && occ[i].estado != PENDENTE && !occ[i].sujo && !occ[i].alertaSujo) occ[i].usada = false;
+    if (occ[i].usada && occ[i].estado != PENDENTE && !occ[i].sujo && !occ[i].alertaSujo && !occ[i].telegramSujo) occ[i].usada = false;
 }
 
 /*------------------ Comandos pelo Serial ------------------*/
@@ -855,6 +930,9 @@ void tratarComando(const String& c) {
     resetCalibracao();
   } else if (c.length() > 1 && c[0] == 'c') {
     calibrar(c.substring(1).toFloat());
+  } else if (c == "tg") {
+    if (!telegramAtivo()) Serial.println("[TELEGRAM] Preencha TELEGRAM_TOKEN e TELEGRAM_CHAT_ID no codigo");
+    else enviarTelegram("✅ Teste do MedBox: o Telegram esta funcionando.");
   } else if (c == "a") {
     servoAngulo(SERVO_ANG_ABERTO);
     Serial.println("[PORTA] Aberta (teste manual)");
@@ -871,11 +949,11 @@ void tratarComando(const String& c) {
     } else {
       WiFi.mode(WIFI_STA);
       WiFi.setAutoReconnect(true);
-      wifiIniciado = false;         
+      wifiIniciado = false;          // gerenciaWifi() inicia a conexão de novo
       Serial.println("[WIFI] Religando...");
     }
   } else {
-    Serial.println("Comandos: t1 | s | p | z | c<gramas> | cr | a | f | w");
+    Serial.println("Comandos: t1 | tg | s | p | z | c<gramas> | cr | a | f | w");
   }
 }
 
@@ -908,7 +986,7 @@ void setup() {
 
   prefs.begin("medbox", false);
 
-
+  // Balança: fator salvo (se houver) + tara com a plataforma vazia
   float salvoFator = prefs.getFloat("calfat", 0.0f);
   if (isfinite(salvoFator) && fabsf(salvoFator) > 0.0001f) { fatorCal = salvoFator; calibrada = true; }
   if (!USA_BALANCA) {
@@ -939,7 +1017,7 @@ void setup() {
   listarRedesWifi();
   Serial.printf("[WIFI] Rede configurada: %s\n", WIFI_SSID);
   Serial.println("[WIFI] A conexao sera iniciada pelo gerenciaWifi().");
-  Serial.println("Comandos: t1 | s | p | z | c<gramas> | cr | a | f | w");
+  Serial.println("Comandos: t1 | tg | s | p | z | c<gramas> | cr | a | f | w");
 }
 
 void loop() {
