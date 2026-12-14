@@ -13,7 +13,7 @@ const char* WIFI_SSID = "luis";   // rede 2.4 GHz (o ESP32 não conecta em 5 GHz
 const char* WIFI_PASS = "print();";
 
 // Componentes ainda NÃO montados: deixe false. Mude para true quando ligar cada um.
-const bool USA_DHT     = false;   // sensor DHT22 (pino em PIN_DHT)
+const bool USA_DHT = true;   // sensor DHT22 (pino em PIN_DHT)
 const bool USA_BALANCA = false;   // balança HX711 (pinos em PIN_HX_DT / PIN_HX_SCK)
 
 const char* FIREBASE_URL  = "https://medbox-iot-7d0c0-default-rtdb.firebaseio.com";
@@ -72,7 +72,7 @@ const uint8_t PIN_SERVO  = 13;   // sinal do servo da porta (não use 34: só en
 const uint8_t SERVO_ANG_FECHADO = 0;
 const uint8_t SERVO_ANG_ABERTO  = 90;
 
-DHT dht(PIN_DHT, DHT22);
+DHT dht(PIN_DHT, DHT11);
 HX711 balanca;
 Preferences prefs;
 
@@ -553,7 +553,7 @@ void atualizaSaidas() {
   }
 }
 
-/*------------------ Sensor DHT22 ------------------*/
+/*------------------ Sensor DHT11 ------------------*/
 
 void lerSensor() {
   if (!USA_DHT) return;
@@ -561,9 +561,9 @@ void lerSensor() {
   if (millis() - ultimo < INTERVALO_SENSOR_MS && ultimo != 0) return;
   ultimo = millis();
   float t = dht.readTemperature(), u = dht.readHumidity();
-  if (isnan(t) || isnan(u)) { Serial.println("[DHT22] Falha na leitura"); return; }
+  if (isnan(t) || isnan(u)) { Serial.println("[DHT11] Falha na leitura"); return; }
   ultimaTemp = t; ultimaUmid = u;
-  Serial.printf("[DHT22] %.1f C | %.0f %%\n", t, u);
+  Serial.printf("[DHT11] %.1f C | %.0f %%\n", t, u);
 }
 
 /*------------------ Wi-Fi, hora e Firebase ------------------*/
