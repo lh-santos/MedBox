@@ -117,6 +117,10 @@ struct Ocorrencia {
   bool    sujo;             // histórico ainda não enviado ao Firebase
   bool    alertaSujo;       // alerta ainda não enviado ao Firebase
   bool    telegramSujo;     // aviso ainda não enviado ao Telegram
+<<<<<<< HEAD
+=======
+  bool    estoqueSujo;  // desconto do estoque ainda não enviado ao Firebase
+>>>>>>> 50afff1 (Atualiza integracao do estoque e ajusta dashboard)
   uint32_t telegramUltima;  // millis() da última tentativa (0 = nunca)
 };
 
@@ -472,6 +476,7 @@ void confirmaOcc(Ocorrencia* o, Metodo m) {
     if (!isnan(pf)) { o->pesoFinal = pf; o->pesoFinalValido = true; }
   }
   o->sujo = true;
+  o->estoqueSujo = (m == MET_BOTAO);
   Serial.printf("[CONFIRMADO] Gaveta %u: %s -> %s (metodo: %s)\n", o->gaveta, o->nome,
                 ESTADO_TXT[o->estado], METODO_TXT[m]);
   if (o->refValida && o->pesoFinalValido)
@@ -729,6 +734,96 @@ int fbRequest(const char* metodo, const String& caminho, const String& corpo, St
 
 bool ok(int code) { return code >= 200 && code < 300; }
 
+bool descontarEstoque(const Ocorrencia& o) {
+  if (WiFi.status() != WL_CONNECTED) return false;
+  if (!tokenValido() && !autenticar()) return false;
+
+  for (uint8_t tentativa = 0; tentativa < 3; tentativa++) {
+    WiFiClientSecure cli;
+    cli.setInsecure();
+
+    HTTPClient http;
+    http.setTimeout(6000);
+
+    String url = String(FIREBASE_URL) +
+      "/MedBox/usuarios/" + usuarioId +
+      "/medicamentos/" + String(o.medId) +
+      ".json?auth=" + idToken;
+
+    if (!http.begin(cli, url)) return false;
+
+    const char* headers[] = {"ETag"};
+    http.collectHeaders(headers, 1);
+    http.addHeader("X-Firebase-ETag", "true");
+
+    int code = http.GET();
+    String resposta = code > 0 ? http.getString() : "";
+    String etag = http.header("ETag");
+    http.end();
+
+    if (code != 200 || etag.length() == 0) {
+      Serial.printf("[ESTOQUE] Falha ao ler medicamento: %d\n", code);
+      return false;
+    }
+
+    JsonDocument doc;
+    if (deserializeJson(doc, resposta) || doc.isNull()) {
+      Serial.println("[ESTOQUE] Medicamento nao encontrado no Firebase");
+      return false;
+    }
+
+    JsonObject processadas =
+      doc["confirmacoesProcessadas"].as<JsonObject>();
+
+    if (!processadas.isNull() && processadas[o.id] == true) {
+      Serial.printf("[ESTOQUE] Ocorrencia %s ja descontada\n", o.id);
+      return true;
+    }
+
+    int quantidade = doc["quantidadeAtual"] | -1;
+
+    if (quantidade < 0) {
+      Serial.println("[ESTOQUE] quantidadeAtual nao encontrada");
+      return false;
+    }
+
+    if (quantidade > 0) {
+      doc["quantidadeAtual"] = quantidade - 1;
+    } else {
+      Serial.println("[ESTOQUE] Estoque ja esta zerado");
+    }
+
+    doc["confirmacoesProcessadas"][o.id] = true;
+
+    String corpo;
+    serializeJson(doc, corpo);
+
+    if (!http.begin(cli, url)) return false;
+
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("If-Match", etag);
+
+    code = http.PUT(corpo);
+    http.end();
+
+    if (code == 200) {
+      Serial.printf("[ESTOQUE] %s: %d -> %d\n",
+                    o.nome, quantidade,
+                    quantidade > 0 ? quantidade - 1 : 0);
+      return true;
+    }
+
+    if (code != 412) {
+      Serial.printf("[ESTOQUE] Falha ao atualizar: %d\n", code);
+      return false;
+    }
+
+    Serial.println("[ESTOQUE] Conflito de atualizacao; tentando novamente");
+  }
+
+  return false;
+}
+
 String jsonHistorico(const Ocorrencia& o) {
   JsonDocument d;
   char b[32];
@@ -853,6 +948,9 @@ void sincronizar() {
       if (o.sujo) {
         if (ok(fbRequest("PUT", String("/historico/") + o.id, jsonHistorico(o)))) o.sujo = false;
         enviou = true;
+      } else if (o.estoqueSujo) {
+        if (descontarEstoque(o)) o.estoqueSujo = false;
+        enviou = true;
       } else if (o.alertaSujo) {
         if (ok(fbRequest("PUT", String("/alertas/") + o.id, jsonAlerta(o)))) o.alertaSujo = false;
         enviou = true;
@@ -886,9 +984,12 @@ void sincronizar() {
       }
     }
   }
-
-  for (uint8_t i = 0; i < MAX_OCC; i++)        // libera ocorrências finalizadas e já enviadas
-    if (occ[i].usada && occ[i].estado != PENDENTE && !occ[i].sujo && !occ[i].alertaSujo && !occ[i].telegramSujo) occ[i].usada = false;
+  
+  for (uint8_t i = 0; i < MAX_OCC; i++) // libera ocorrências finalizadas e já enviadas
+    if (occ[i].usada && occ[i].estado != PENDENTE &&
+        !occ[i].sujo && !occ[i].alertaSujo &&
+        !occ[i].telegramSujo && !occ[i].estoqueSujo)
+      occ[i].usada = false;
 }
 
 /*------------------ Comandos pelo Serial ------------------*/

@@ -159,21 +159,38 @@ const GAVETAS_PADRAO = {
 /*------------------ LEITURA DO FIREBASE ------------------*/
 
 function lerMeds(v) {
-  return Object.entries(v || {}).map(([id, m]) => ({
-    id,
-    nome: m.nome || "Sem nome",
-    g: Number(m.gaveta) || 0,
+  return Object.entries(v || {}).map(([id, m]) => {
+    const pesoUnitario = Number(m.pesoUnitario) || 0;
+    const quantidadeInicial = Number(m.quantidadeInicial) || 0;
+    const quantidadeAtual = Number(
+      m.quantidadeAtual ?? quantidadeInicial
+    );
 
-    h: arr(m.horarios)
-      .filter((x) => /^\d{2}:\d{2}$/.test(x))
-      .sort(),
+    const pesoRestante = Number(
+      m.pesoRestante ?? (pesoUnitario * quantidadeAtual)
+    );
 
-    d: arr(m.diasSemana)
-      .map(Number)
-      .filter((d) => d >= 0 && d <= 6),
+    return {
+      id,
+      nome: m.nome || "Sem nome",
+      g: Number(m.gaveta) || 0,
 
-    on: m.ativo !== false,
-  }));
+      h: arr(m.horarios)
+        .filter((x) => /^\d{2}:\d{2}$/.test(x))
+        .sort(),
+
+      d: arr(m.diasSemana)
+        .map(Number)
+        .filter((d) => d >= 0 && d <= 6),
+
+      on: m.ativo !== false,
+
+      pesoUnitario,
+      quantidadeInicial,
+      quantidadeAtual,
+      pesoRestante,
+    };
+  });
 }
 
 function lerHist(v) {
@@ -604,6 +621,16 @@ function renderMeds() {
         </td>
 
         <td>
+          ${m.quantidadeAtual} / ${m.quantidadeInicial}
+          <small>comprimidos</small>
+        </td>
+
+        <td>
+          ${m.pesoRestante.toFixed(3)} g
+          <small>${m.pesoUnitario.toFixed(3)} g por comprimido</small>
+        </td>
+
+        <td>
           <input
             type="checkbox"
             data-m="${esc(m.id)}"
@@ -624,7 +651,7 @@ function renderMeds() {
     `).join("")
     : `
       <tr>
-        <td colspan="6" class="empty">
+        <td colspan="8" class="empty">
           Nenhum medicamento cadastrado ainda.
         </td>
       </tr>
@@ -1104,10 +1131,12 @@ $("#f").onsubmit = async (e) => {
   const gaveta = Number($("#fg").value);
   const horario = $("#fh").value;
 
+  const pesoUnitario = Number($("#fw").value);
+  const quantidadeInicial = Number($("#fq").value);
+
   const dadosGaveta =
     gavetas[gaveta] || GAVETAS_PADRAO[gaveta];
 
-  // Somente a gaveta funcional pode receber medicamentos.
   if (
     !dadosGaveta ||
     dadosGaveta.ativa === false ||
@@ -1117,12 +1146,23 @@ $("#f").onsubmit = async (e) => {
       "Essa gaveta é simulada. " +
       "Na apresentação, somente a gaveta 1 está habilitada."
     );
-
     return;
   }
 
   if (!nome || !/^\d{2}:\d{2}$/.test(horario)) {
     alert("Preencha o nome e escolha um horário válido.");
+    return;
+  }
+
+  if (
+    !Number.isFinite(pesoUnitario) ||
+    pesoUnitario <= 0 ||
+    !Number.isInteger(quantidadeInicial) ||
+    quantidadeInicial <= 0
+  ) {
+    alert(
+      "Informe um peso válido e uma quantidade inicial inteira maior que zero."
+    );
     return;
   }
 
@@ -1140,10 +1180,7 @@ $("#f").onsubmit = async (e) => {
       }
 
       if (existente.h.length >= 4) {
-        alert(
-          "Cada medicamento aceita até 4 horários."
-        );
-
+        alert("Cada medicamento aceita até 4 horários.");
         return;
       }
 
@@ -1163,14 +1200,21 @@ $("#f").onsubmit = async (e) => {
         }
       );
 
+      alert(
+        "Horário adicionado. O estoque existente foi preservado."
+      );
+
     } else {
       if (meds.length >= 12) {
         alert(
           "A caixa aceita até 12 medicamentos cadastrados."
         );
-
         return;
       }
+
+      const pesoRestante = Number(
+        (pesoUnitario * quantidadeInicial).toFixed(3)
+      );
 
       await set(
         push(ref(db, `${base}/medicamentos`)),
@@ -1180,6 +1224,11 @@ $("#f").onsubmit = async (e) => {
           horarios: [horario],
           diasSemana: dias,
           ativo: true,
+
+          pesoUnitario,
+          quantidadeInicial,
+          quantidadeAtual: quantidadeInicial,
+          pesoRestante,
         }
       );
     }
