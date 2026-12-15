@@ -1,3 +1,5 @@
+//Codigo certo
+
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
@@ -25,7 +27,7 @@ const char* FIREBASE_SENHA   = "123456";
 const char* USUARIO_ID     = "VApzsWjVK2M1oxQWAkZ318GAaAG2";   // substituído pelo UID real após o login
 const char* DISPOSITIVO_ID = "medbox01";
 
-// Telegram: aviso ao responsável quando uma dose NÃO é confirmada no prazo.
+// Telegram: aviso ao responsável quando uma dose NÃO é confirmada no prazo (e quando é confirmada).
 // Preencha no seu computador (o token é uma senha: nunca cole em conversas nem publique no GitHub).
 const char* TELEGRAM_TOKEN   = "8848156950:AAH_laltXtJpwIcO87sgtCeb3cvZmM5KE-4";
 const char* TELEGRAM_CHAT_ID = "8948133289";
@@ -35,8 +37,8 @@ const uint32_t TELEGRAM_RETRY_MS = 30000;  // nova tentativa se o envio falhar
 const char* TZ_POSIX = "<-03>3";         // UTC-3 (Brasília/Bahia)
 
 const uint8_t  GAVETA_UNICA = 1;         // somente medicamentos da gaveta 1 são considerados
-const uint8_t  TOL_MIN   = 15;           // até aqui a confirmação é "confirmado"; depois, "atrasado"
-const uint8_t  PRAZO_MIN = 60;           // após isso, "nao_confirmado"
+const uint8_t  TOL_MIN   = 15;           // até aqui a confirmação é "confirmado"; depois, "atrasado" (teste rápido: 2)
+const uint8_t  PRAZO_MIN = 60;           // após isso, "nao_confirmado" (teste rápido: 5)
 const uint32_t INTERVALO_SENSOR_MS = 10000;
 const uint32_t INTERVALO_ENVIO_MS  = 30000;
 const uint32_t INTERVALO_MEDS_MS   = 60000;
@@ -116,8 +118,12 @@ struct Ocorrencia {
   float   pesoFinal;        // peso (g) na confirmação
   bool    sujo;             // histórico ainda não enviado ao Firebase
   bool    alertaSujo;       // alerta ainda não enviado ao Firebase
-  bool    telegramSujo;     // aviso ainda não enviado ao Telegram
+  bool    telegramSujo;     // aviso de "não confirmado" ainda não enviado ao Telegram
+  bool    estoqueSujo;      // desconto do estoque ainda não enviado ao Firebase
   uint32_t telegramUltima;  // millis() da última tentativa (0 = nunca)
+
+  bool     telegramConfSujo;     // aviso de confirmação ainda não enviado
+  uint32_t telegramConfUltima;   // millis() da última tentativa
 };
 
 const uint8_t MAX_OCC = 10;
@@ -467,11 +473,13 @@ void confirmaOcc(Ocorrencia* o, Metodo m) {
   o->conf = time(nullptr);
   o->estado = (o->conf - o->prog <= TOL_MIN * 60) ? CONFIRMADO : ATRASADO;
   o->metodo = m;
+  o->telegramConfSujo = telegramAtivo();
   if (o->refValida && balancaViva) {
     float pf = (m == MET_BALANCA && !isnan(pesoEstavel)) ? pesoEstavel : pesoAtual;
     if (!isnan(pf)) { o->pesoFinal = pf; o->pesoFinalValido = true; }
   }
   o->sujo = true;
+  o->estoqueSujo = (m == MET_BOTAO);
   Serial.printf("[CONFIRMADO] Gaveta %u: %s -> %s (metodo: %s)\n", o->gaveta, o->nome,
                 ESTADO_TXT[o->estado], METODO_TXT[m]);
   if (o->refValida && o->pesoFinalValido)
@@ -729,6 +737,96 @@ int fbRequest(const char* metodo, const String& caminho, const String& corpo, St
 
 bool ok(int code) { return code >= 200 && code < 300; }
 
+bool descontarEstoque(const Ocorrencia& o) {
+  if (WiFi.status() != WL_CONNECTED) return false;
+  if (!tokenValido() && !autenticar()) return false;
+
+  for (uint8_t tentativa = 0; tentativa < 3; tentativa++) {
+    WiFiClientSecure cli;
+    cli.setInsecure();
+
+    HTTPClient http;
+    http.setTimeout(6000);
+
+    String url = String(FIREBASE_URL) +
+      "/MedBox/usuarios/" + usuarioId +
+      "/medicamentos/" + String(o.medId) +
+      ".json?auth=" + idToken;
+
+    if (!http.begin(cli, url)) return false;
+
+    const char* headers[] = {"ETag"};
+    http.collectHeaders(headers, 1);
+    http.addHeader("X-Firebase-ETag", "true");
+
+    int code = http.GET();
+    String resposta = code > 0 ? http.getString() : "";
+    String etag = http.header("ETag");
+    http.end();
+
+    if (code != 200 || etag.length() == 0) {
+      Serial.printf("[ESTOQUE] Falha ao ler medicamento: %d\n", code);
+      return false;
+    }
+
+    JsonDocument doc;
+    if (deserializeJson(doc, resposta) || doc.isNull()) {
+      Serial.println("[ESTOQUE] Medicamento nao encontrado no Firebase");
+      return false;
+    }
+
+    JsonObject processadas =
+      doc["confirmacoesProcessadas"].as<JsonObject>();
+
+    if (!processadas.isNull() && processadas[o.id] == true) {
+      Serial.printf("[ESTOQUE] Ocorrencia %s ja descontada\n", o.id);
+      return true;
+    }
+
+    int quantidade = doc["quantidadeAtual"] | -1;
+
+    if (quantidade < 0) {
+      Serial.println("[ESTOQUE] quantidadeAtual nao encontrada");
+      return false;
+    }
+
+    if (quantidade > 0) {
+      doc["quantidadeAtual"] = quantidade - 1;
+    } else {
+      Serial.println("[ESTOQUE] Estoque ja esta zerado");
+    }
+
+    doc["confirmacoesProcessadas"][o.id] = true;
+
+    String corpo;
+    serializeJson(doc, corpo);
+
+    if (!http.begin(cli, url)) return false;
+
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("If-Match", etag);
+
+    code = http.PUT(corpo);
+    http.end();
+
+    if (code == 200) {
+      Serial.printf("[ESTOQUE] %s: %d -> %d\n",
+                    o.nome, quantidade,
+                    quantidade > 0 ? quantidade - 1 : 0);
+      return true;
+    }
+
+    if (code != 412) {
+      Serial.printf("[ESTOQUE] Falha ao atualizar: %d\n", code);
+      return false;
+    }
+
+    Serial.println("[ESTOQUE] Conflito de atualizacao; tentando novamente");
+  }
+
+  return false;
+}
+
 String jsonHistorico(const Ocorrencia& o) {
   JsonDocument d;
   char b[32];
@@ -776,6 +874,23 @@ String textoTelegram(const Ocorrencia& o) {
   else
     snprintf(msg, sizeof msg, "⚠️ MedBox: uma dose das %02d:%02d não foi confirmada.", p.tm_hour, p.tm_min);
   return String(msg);
+}
+
+String textoConfirmacao(const Ocorrencia& o) {
+  struct tm c, p;
+  localtime_r(&o.conf, &c);
+  localtime_r(&o.prog, &p);
+  char hc[8], hp[8];
+  snprintf(hc, sizeof hc, "%02d:%02d", c.tm_hour, c.tm_min);
+  snprintf(hp, sizeof hp, "%02d:%02d", p.tm_hour, p.tm_min);
+  String msg = "✅ MedBox: ";
+  msg += TELEGRAM_INCLUI_NOME ? (String("o remédio ") + o.nome) : String("o remédio");
+  msg += (o.metodo == MET_BALANCA) ? " foi retirado às " : " foi confirmado às ";
+  msg += hc;
+  if (o.metodo == MET_BOTAO) msg += " (pelo botão)";
+  if (o.estado == ATRASADO) msg += String(" - com atraso, previsto para ") + hp;
+  msg += ".";
+  return msg;
 }
 
 // Envia uma mensagem pelo bot do Telegram. Retorna true se o Telegram aceitou (HTTP 200).
@@ -837,13 +952,32 @@ String jsonGaveta() {
   return s;
 }
 
+// Envia os avisos pendentes ao Telegram, independente do Firebase.
+void enviaTelegramPendente() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  for (uint8_t i = 0; i < MAX_OCC; i++) {
+    Ocorrencia& o = occ[i];
+    if (!o.usada) continue;
+    if (o.telegramSujo && (o.telegramUltima == 0 || millis() - o.telegramUltima > TELEGRAM_RETRY_MS)) {
+      o.telegramUltima = millis() | 1;
+      if (enviarTelegram(textoTelegram(o))) o.telegramSujo = false;
+      return;                                // uma mensagem por vez
+    }
+    if (o.telegramConfSujo && (o.telegramConfUltima == 0 || millis() - o.telegramConfUltima > TELEGRAM_RETRY_MS)) {
+      o.telegramConfUltima = millis() | 1;
+      if (enviarTelegram(textoConfirmacao(o))) o.telegramConfSujo = false;
+      return;
+    }
+  }
+}
+
 // Envia uma pendência por vez. PUT com o ID da ocorrência é idempotente (sem duplicar, RNF04).
 void sincronizar() {
   static uint32_t ultimoEnvio = 0, ultimoSensor = 0, ultimoMeds = 0;
   static uint8_t faseStatus = 0;               // 0 = nada, 1 = enviar dispositivo, 2 = enviar gaveta
 
   if (!fbAtivo()) {                            // modo 100% local
-    for (uint8_t i = 0; i < MAX_OCC; i++) { occ[i].sujo = false; occ[i].alertaSujo = false; }
+    for (uint8_t i = 0; i < MAX_OCC; i++) { occ[i].sujo = false; occ[i].alertaSujo = false; occ[i].estoqueSujo = false; }
   } else if (WiFi.status() == WL_CONNECTED && millis() - ultimoEnvio > 300) {
     ultimoEnvio = millis();
     bool enviou = false;
@@ -852,6 +986,9 @@ void sincronizar() {
       if (!o.usada) continue;
       if (o.sujo) {
         if (ok(fbRequest("PUT", String("/historico/") + o.id, jsonHistorico(o)))) o.sujo = false;
+        enviou = true;
+      } else if (o.estoqueSujo) {
+        if (descontarEstoque(o)) o.estoqueSujo = false;
         enviou = true;
       } else if (o.alertaSujo) {
         if (ok(fbRequest("PUT", String("/alertas/") + o.id, jsonAlerta(o)))) o.alertaSujo = false;
@@ -888,7 +1025,10 @@ void sincronizar() {
   }
 
   for (uint8_t i = 0; i < MAX_OCC; i++)        // libera ocorrências finalizadas e já enviadas
-    if (occ[i].usada && occ[i].estado != PENDENTE && !occ[i].sujo && !occ[i].alertaSujo && !occ[i].telegramSujo) occ[i].usada = false;
+    if (occ[i].usada && occ[i].estado != PENDENTE &&
+        !occ[i].sujo && !occ[i].alertaSujo && !occ[i].estoqueSujo &&
+        !occ[i].telegramSujo && !occ[i].telegramConfSujo)
+      occ[i].usada = false;
 }
 
 /*------------------ Comandos pelo Serial ------------------*/
@@ -1031,4 +1171,5 @@ void loop() {
   atualizaSaidas();
   lerSensor();
   sincronizar();
+  enviaTelegramPendente();
 }
